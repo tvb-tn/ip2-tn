@@ -1046,8 +1046,8 @@ class ParticleClass:
         return np.linalg.norm(self.r - other.r) <= (self.R + other.R)
 
 # Simulation parameters
-dt = 0.01         # time step
-num_steps = 5300  # number of time steps
+dt = 0.05         # time step
+num_steps = 530*2  # number of time steps
 m1 = 1.0
 m2 = 50.0
 
