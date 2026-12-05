@@ -33,11 +33,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.3                   # Straal van moleculen
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+BOX_SIZE_0 = 8                 # Hoogte en lengte startvolume (m)
+N = 50                         # Aantal deeltje
+V_0 = 517                      # Startsnelheid van deeltjes (m/s)
+RADIUS = 0.3                   # Straal van moleculen (m)
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen (s)
+M = 4.81 * 10e-26              # Massa van gemiddeld luchtmolecuul (kg)
 ```
 
 <!-- #region tags=[] -->
@@ -48,14 +49,20 @@ De klasse voor de gasmoleculen en de functies voor hun onderlinge interactie:
 class ParticleClass:
     def __init__(self, m, v, r, R):
         """ maakt een deeltje (constructor) """
-        self.m = m                         
-        self.v = np.array(v, dtype=float)  
-        self.r = np.array(r, dtype=float)  
-        self.R = R
+        self.m = m # [1e-24 kg]                     
+        self.v = np.array(v, dtype=float) # [m/s ...] 
+        self.r = np.array(r, dtype=float) # [m ...]
+        self.R = R # [m]
+        self.dot = None
 
     def update_position(self):
         """ verandert positie voor één tijdstap """
         self.r += self.v * DT 
+        if self.dot is not None:
+            self.dot.set_data([self.r[0]], [self.r[1]])
+
+    def set_dot(self, dot):
+        self.dot = dot
             
     @property
     def momentum(self):
@@ -64,6 +71,12 @@ class ParticleClass:
     @property
     def kin_energy(self):
         return 1/2 * self.m * np.dot(self.v, self.v)
+
+    def m_kg(self): # m in kg
+        return self.m
+
+    def norm_v_mps(self): # v in m/s
+        return np.sqrt(np.dot(self.v, self.v))
     
 def collide_detection(p1: ParticleClass, p2: ParticleClass) -> bool:
     """ Geeft TRUE als de deeltjes overlappen """
@@ -110,13 +123,13 @@ Het uitvoeren en samennemen van deze functies over een lijst met deeltjes:
 
 ```python tags=["NB3_init"]
 def create_particles(particles):
-    """ Leegmaken en opnieuw aanmaken van deeltjes  in lijst """
+    """ Leegmaken en opnieuw aanmaken van deeltjes in lijst """
     particles.clear()
     for i in range(N):
         vx = np.random.uniform(-V_0, V_0)
         vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
         pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
-        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+        particles.append(ParticleClass(m=M, v=[vx, vy], r=pos, R=RADIUS))
 
 # note dat deze handle_collisions functie anders is dan we gedaan in brownian motion
 # controleer zelf welke van de twee functies sneller is (wat, zoals gezegd, sterk afhangt van het aantal deeltjes!)
@@ -124,7 +137,7 @@ def handle_collisions(particles):
     """ alle onderlinge botsingen afhandelen voor deeltjes in lijst """
     num_particles = len(particles)
     for i in range(num_particles):
-        for j in range(i+1, num_particles):
+        for j in range(i + 1, num_particles):
             if collide_detection(particles[i], particles[j]):
                 particle_collision(particles[i], particles[j])
 
@@ -141,59 +154,6 @@ def take_time_step(particles):
     handle_collisions(particles)
     handle_walls(particles)  
 
-```
-
-<!-- #region tags=[] -->
-Laten we controleren of de deeltjes gemaakt zijn en of ze allemaal een snelheid hebben:
-<!-- #endregion -->
-
-```python tags=[]
-particles = []
-create_particles(particles)
-
-plt.figure()
-plt.xlabel('x')
-plt.ylabel('y')
-plt.gca().set_aspect('equal')
-plt.xlim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
-plt.ylim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
-for p in particles:
-    plt.plot(p.r[0], p.r[1], 'k.', ms=25)
-    plt.arrow(p.r[0], p.r[1], p.v[0], p.v[1], 
-              head_width=0.05, head_length=0.1, color='red')
-plt.plot(particles[0].r[0],particles[0].r[1], 'r.', ms=25)
-plt.show()
-```
-
-<!-- #region tags=[] -->
-We hebben het eerste deeltje rood gemaakt zodat je daadwerkelijk kunt zien dat deze beweegt.
-<!-- #endregion -->
-
-## Het draaien van een eerste simulatie ter controle
-
-Laten we het eerst zo eenvoudig mogelijk maken en controleren of het lukt om honderd tijdstappen te zetten met de hierboven gedefinieerde functies. 
-Als resultaat beperken we ons tot het plotten van de posities van de deeltjes en hun snelheden.
-
-```python tags=[]
-
-# doorlopen van de simulatie
-for i in range(100):
-    take_time_step(particles)
-
-# plotten van de positie van de deeltjes en hun snelheid als vector
-plt.figure()
-plt.xlabel('x')
-plt.ylabel('y')
-plt.gca().set_aspect('equal')
-plt.xlim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
-plt.ylim(-BOX_SIZE_0/2, BOX_SIZE_0/2)
-
-for p in particles:
-    plt.plot(p.r[0], p.r[1], 'k.', ms=25)
-    plt.arrow(p.r[0], p.r[1], p.v[0], p.v[1], 
-              head_width=0.05, head_length=0.1, color='red')
-plt.plot(particles[0].r[0],particles[0].r[1], 'r.', ms=25)
-plt.show()
 ```
 
 ## Temperatuur
@@ -221,10 +181,16 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 ```
 
 ```python tags=["NB3_tempfun"]
+k = 1.380649 * 10**-23
+f = 2 # 2 dimensionaal
+
 def temperature(particles) -> float:
-    temp = 0.0 
-    ### YOUR CODE HERE ###
-    return temp
+    K = 0 # totale kinetische energie
+    for p in particles:
+        K += 0.5 * p.m_kg() * p.norm_v_mps() ** 2
+    K /= len(particles)
+    
+    return (2 * K) / (f * k)
 ```
 
 <!-- #region tags=[] -->
@@ -236,24 +202,27 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 <!-- #endregion -->
 
 ```python tags=["NB3_check_const_temp"]
-# ruimte voor uitwerking
+def fric(particles): 
+    for p in particles: p.v *= 0.999
 
 particles = []
-temperatures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+temperatures = np.zeros(100, dtype=float) 
+times = np.linspace(1, 100, 100) * DT # s
 
 create_particles(particles)
 for i in range(100):
     take_time_step(particles)
-    # vastleggen van temperatuur per tijdstap
-    ### YOUR CODE HERE ###
+    # fric(particles)
+    temperatures[i] = temperature(particles)
 
 plt.figure()
-plt.xlabel('Time')
-plt.ylabel('Temperature')
-# plotten van tijd tegen temperatuur
-### YOUR CODE HERE ###
+plt.xlabel('Time (s)')
+plt.ylabel('Temperature (K)')
+plt.plot(times, temperatures, 'k.')
 plt.show()
+
+# zonder externe invloeden is de temperatuur in het systeem constant zoals verwacht,
+# met de introductie van friction op elk deeltje elke tijdstap 
 ```
 
 <!-- #region tags=[] -->
@@ -327,7 +296,6 @@ def handle_walls(particles):
         left_right_collision(p)
         top_down_collision(p)
     pressure = (impulse_outward) / (4 * BOX_SIZE_0 * DT)  # omtrek volume is oppervlak (2D sim)
-
 ```
 
 <!-- #region tags=[] -->
@@ -343,20 +311,24 @@ Wat zou je als verklaring hiervoor geven?
 <!-- #endregion -->
 
 ```python tags=["NB3_plot_pres"]
-particles = []
-pressures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+def fric(particles): 
+    for p in particles: p.v *= 0.999
 
-### YOUR CODE HERE ###
+particles = []
+pressures = np.zeros(100, dtype=float) 
+times = np.linspace(1, 100, 100) * DT # s
+
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    # fric(particles)
+    pressures[i] = pressure
 
 plt.figure()
-plt.xlabel('Time [step]')
-plt.ylabel('Pressure [a.u.]')
-
-plt.plot(times, pressures, '-r')
-
+plt.xlabel('Time (s)')
+plt.ylabel('Pressure (N/m)')
+plt.plot(times, pressures, 'k.')
 plt.show()
-
 ```
 
 <!-- #region tags=[] -->
@@ -376,8 +348,21 @@ Zet je initiële waarden weer terug.
 <!-- #endregion -->
 
 ```python tags=[]
-### YOUR CODE HERE ###
+N = 400
+particles = []
+pressures = np.zeros(100, dtype=float) 
+times = np.linspace(1, 100, 100) * DT # s
 
+create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+plt.xlabel('Time (s)')
+plt.ylabel('Pressure (N/m)')
+plt.plot(times, pressures, 'k.')
+plt.show()
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -401,7 +386,7 @@ Het signaal wordt 'smooth' maar reageert traag op veranderingen in de echte druk
 Voor grotere waarden voor $\alpha$ geldt dat er weinig demping is.
 
 ```python
-def handle_walls(particles):
+def ghandle_walls(particles):
     """ botsing met wanden controleren voor alle deeltjes in lijst en gemiddeld bepaling druk """
     global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
     impulse_outward = 0.0
@@ -417,16 +402,33 @@ Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd h
 ```
 
 ```python
-particles = []
-N_steps = 500 
-pressures = np.zeros(N_steps, dtype=float)
+def fric(particles): 
+    for p in particles: p.v *= 0.999
+        
+N = 200
+V_0 = 3
+DT = 0.1 * RADIUS / V_0
 
-times = np.linspace(1, N_steps, N_steps)
+particles = []
+pressures = np.zeros(100, dtype=float) 
+times = np.linspace(1, 100, 100) * DT # ns
 
 create_particles(particles)
+for i in range(100):
+    take_time_step(particles)
+    # fric(particles)
+    pressures[i] = pressure
 
-### YOUR CODE HERE ###
+plt.figure()
+plt.xlabel('Time (s)')
+plt.ylabel('Pressure (N/m)')
+plt.plot(times, pressures, 'k.')
+plt.show()
 
+# solution to ex-druktemp-7
+def pressure_in_bar(pres): # pres in N/m
+    return pres / 1e6
+print("avg pressure (bar) = ", np.mean(pressure_in_bar(pressures)))
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)
@@ -437,9 +439,10 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 ```
 
 ```{solution} ex-druktemp-7
-### YOUR CODE HERE ###
+def pressure_in_bar(pres): # pres in N/m
+    return pres / 1e6
+print("avg pressure (bar) = ", np.avg(pressure_in_bar(pressures)))
 ```
-
 
 ```{exercise}
 :label: ex-druktemp-8
@@ -449,7 +452,9 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 ```
 
 ```{solution} ex-druktemp-8
-### YOUR CODE HERE ###
+De som van alle coefficienten blijft 1, dus het blijft een gewogen gemiddelde.
+Voortschrijdend omdat elke volgende waarde verder bouwt op de vorige waardes,
+en exponentieel omdat het gewicht van de waarde $k$ metingen geleden $\alpha(1 - \alpha)^k$ is.
 ```
 
 
@@ -479,7 +484,17 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE ###
+def pressure_theoretical(particles):
+    K = 0 # totale kinetische energie, 1/2 mv^2 kan 
+    for p in particles:
+        K += 0.5 * p.m_kg() * p.norm_v_mps() ** 2
+    K /= len(particles)
+    A = BOX_SIZE_0 ** 2
+    return len(particles) * K / A
+
+print("theoretical pressure (bar) = ", pressure_in_bar(pressure_theoretical(particles)))
+
+# de theoretische waarde komt redelijk overeen met de gemiddelde druk uit de bovenstaande cells
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -492,8 +507,9 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 
 
 ```{solution} ex-druktemp9b
-Geef hier de relatie tussen de constanten...
-### YOUR CODE HERE ###
+$P = \frac{mN}{V}\frac{1}{3} \langle v_x^2 \rangle$
+, hieruit volgt, onder andere,
+$ \langle v_x^2 \rangle = \frac{3 k_B T}{m}$
 ```
 
 
@@ -519,7 +535,34 @@ Je ziet dat de druk een statistisch bepaalde grootheid is die met de tijd variee
 ```
 
 ```python
-### YOUR CODE HERE ###
+# parameters voor deze uitbreiding
+N = 250
+V_0 = 15
+DT = 0.1 * RADIUS / V_0
+TICKS = 250
+
+particles = []
+pressures = np.zeros(TICKS, dtype=float) 
+times = np.linspace(1, TICKS, TICKS) * DT
+
+create_particles(particles)
+for i in range(TICKS):
+    take_time_step(particles)
+    pressures[i] = pressure
+
+plt.figure()
+plt.ylabel("# of Observed Ticks")
+plt.xlabel("$P$ (N/m)")
+plt.hist(pressures, bins=12)
+plt.show()
+
+# solution to ex-druktemp-7
+def pressure_in_bar(pres): # pres in N/m so Pa
+    return pres / 1e6
+print("avg pressure (Pa) = ", np.mean(pressures))
+print("theoretical pressure at t_end (Pa) = ", pressure_theoretical(particles))
+
+# de simulatie lijkt het vaker te onderschatten. 
 ```
 
 ```python

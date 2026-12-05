@@ -160,12 +160,14 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 ```
 
 ```python tags=["NB4_uniform_particles"]
-# jouw antwoord
-
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        vx = 0
+        vy = np.random.choice([-1, 1]) * V_0      
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -175,12 +177,34 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 ```
 
 ```python tags=["NB4_numsteps"]
-# Jouw antwoord
+particles = []
+create_uniform_particles(particles)
 
-#def calculate_num_steps():
-#    return ...
+def calc_K_sep(particles):
+    Kx = 0
+    Ky = 0
+    for p in particles:
+        Kx += 0.5 * p.m * p.v[0] ** 2
+        Ky += 0.5 * p.m * p.v[1] ** 2
+    return (Kx, Ky)
 
-### YOUR CODE HERE ###
+def calculate_num_steps():
+   return int((BOX_SIZE_0 * 2.01) / V_0 / DT)
+
+TICKS = calculate_num_steps()
+
+times = np.linspace(1, TICKS, TICKS) * DT
+Kx = np.zeros(TICKS)
+Ky = np.zeros(TICKS)
+for i in range(0, TICKS):
+    take_time_step(particles)
+    Kx[i], Ky[i] = calc_K_sep(particles)
+
+plt.figure()
+plt.plot(times, Kx, '.', label="K_x")
+plt.plot(times, Ky, '.', label="K_y")
+plt.legend()
+plt.show()
 ```
 
 <!-- #region tags=[] -->
@@ -198,12 +222,12 @@ Om de snelheidsverdeling van de deeltjes te bepalen kan je gebruik maken van de 
 ```python
 particles = []
 
+num_steps = 100
 create_uniform_particles(particles)
 for i in range(num_steps):
     take_time_step(particles)
 
 speeds = [np.linalg.norm(p.v) for p in particles]
-
 
 plt.figure()
 plt.xlabel('Speed')
@@ -348,15 +372,13 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 ```
 
 ```python tags=["NB4_maxwell2d"]
-# Jouw antwoord
-
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
 
 plt.figure()
-plt.xlabel('Speed')
-plt.ylabel('Count')
+plt.xlabel('Velocity')
+plt.ylabel('Probability')
 
 create_uniform_particles(particles)
 
@@ -369,8 +391,25 @@ for i in range(5000):
 
 norm_counts = tot_counts / 20
 
-def maxwell2d(v,a):
-### YOUR CODE HERE ###
+def maxwell2d(v, a):
+    return 2 * a * v * np.exp(-a * v ** 2)
+
+# norm counts ~ probability, so fit to that
+bins_centered = (bins[:-1] + bins[1:]) / 2 # m.b.v. AI
+popt, pcov = curve_fit(maxwell2d, bins_centered, norm_counts)
+space = np.linspace(0, 3 * V_0, 60)
+print("a = ", popt[0])
+
+plt.stairs(norm_counts, bins, fill='True', label="simulated velocities")
+plt.plot(space, maxwell2d(space, *popt), label="fitted maxwell dist. $f_{2D}(v)$")
+plt.legend()
+plt.show()
+
+# herleid a naar T
+k = 1.380649 * 10**-23
+m = particles[0].m # uniforme massa
+T = m / (2 * k * popt[0])
+print("T = ", T)
 ```
 
 ```{exercise}
@@ -379,6 +418,9 @@ Controleer of de temperatuur van de verdeling klopt met je verwachting en overee
 ```
 
 
+We vinden $T \sim 3.7 \cdot 10^{22}$. Dat is redelijk te verwachten met deeltjes van kilogrammen en meters per seconden. Gebruik van de formule uit NB 3 ($\frac{f}{2}kT=\frac{1}{2}mv^2$) met deze constantes geeft $T \sim 3.6 \cdot 10^{22}$. Onze fit van de Maxwell-Boltzmann verdeling op de gesimuleerde data komt dus goed overeen met de verwachte temperatuur.
+
+<!-- #region tags=["NB4_excellent"] -->
 ```{exercise} 🌶 Uitbreiding
 :label: ex-boltzmann-5
 We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende massa's in de simulatie te stoppen:
@@ -388,7 +430,53 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 - Vind de juiste grootheid, zodat de twee histogrammen voor de verschillende massa's er hetzelfde uitzien en over elkaar vallen.
 - Bedenk zelf een interessante uitbreiding.
 ```
+<!-- #endregion -->
 
-```python tags=["NB4_excellent"]
+```python
+particles = []
+num_bins = 20
+max_scaled_v = 3 * V_0 * 2  # tot 2x zo groot ivm sqrt(4) = 2 bij m_basis = m_light
+bin_range = [0, max_scaled_v]
+
+tot_counts_light = np.zeros(num_bins, dtype=float)
+tot_counts_heavy = np.zeros(num_bins, dtype=float)
+
+create_uniform_particles(particles)
+
+# tweede helft 4x zo zwaar
+m_light = particles[0].m
+for p in particles[:N//2]:
+    p.m *= 4
+
+snapshots = 0
+for i in range(5000):
+    take_time_step(particles)
+    if i % 250 == 0:
+        # grootheid u = v * sqrt(m / m_light) zodat beide groepen op dezelfde schaal vallen
+        # afgeleid uit het kwadratisch verband in the exponent
+        u_light = [np.linalg.norm(p.v) * np.sqrt(p.m / m_light) for p in particles[:N//2]]
+        u_heavy = [np.linalg.norm(p.v) * np.sqrt(p.m / m_light) for p in particles[N//2:]]
+
+        counts_l, bins = np.histogram(u_light, bins=num_bins, density=True, range=bin_range)
+        counts_h, _ = np.histogram(u_heavy, bins=num_bins, density=True, range=bin_range)
+
+        tot_counts_light += counts_l
+        tot_counts_heavy += counts_h
+        snapshots += 1
+
+norm_light = tot_counts_light / snapshots
+norm_heavy = tot_counts_heavy / snapshots
+
+plt.figure()
+plt.xlabel(r'$v \sqrt{m / m_{\mathrm{licht}}}$')
+plt.ylabel('Probability')
+
+plt.stairs(norm_light, bins, fill=True, alpha=0.5, label=f'Licht ($m = m_0$)')
+plt.stairs(norm_heavy, bins, fill=True, alpha=0.5, label=f'Zwaar ($m = 4m_0$)')
+plt.legend()
+plt.show()
+```
+
+```python
 
 ```
