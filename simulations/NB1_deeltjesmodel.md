@@ -333,19 +333,6 @@ We hebben ook al de stapgrootte bepaald!
 
 We willen de beweging van dat deeltje straks bestuderen en moeten dus een plot maken:
 
-```python
-# Creeer een figuur en de assen
-fig, ax = plt.subplots()
-ax.set_xlim(-10, 10)
-ax.set_ylim(-10, 10)
-ax.set_aspect('equal')
-ax.set_title("Animatie")
-ax.set_xlabel("x")
-ax.set_ylabel("y")
-
-# Toon het deeltje als een rode stip
-dot, = ax.plot([], [], 'ro', markersize=10); # semicolon to suppress output
-```
 
 Bij het aanmaken van ons deeltje hebben we het deeltje een beginpositie en snelheid mee gegeven.
 Als we dan per tijdstap de positie bepalen en deze laten plotten en die plots achter elkaar plakken, dan krijgen we een animatie van het deeltje.
